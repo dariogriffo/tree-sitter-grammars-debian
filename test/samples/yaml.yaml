@@ -1,0 +1,10 @@
+name: demo
+version: 1
+tags:
+  - a
+  - b
+nested:
+  ok: true
+  text: |
+    multi
+    line

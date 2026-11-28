@@ -1,0 +1,73 @@
+name: Build tree-sitter grammars for Debian
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_version:
+        description: Release version, YYYY.MM.DD (blank = today). Versions the tree-sitter-grammars metapackage; each grammar keeps its own upstream version.
+        type: string
+        required: false
+        default: ''
+      build_version:
+        description: The build version.
+        type: string
+        required: true
+        default: '1'
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build, test and release
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main'
+    steps:
+      - name: Checkout tree-sitter-grammars-debian
+        uses: actions/checkout@v4
+
+      - name: Release version
+        id: ver
+        env:
+          INPUT_VERSION: ${{ inputs.release_version }}
+        run: |
+          set -euo pipefail
+          ver="${INPUT_VERSION:-$(date -u +%Y.%m.%d)}"
+          [[ "$ver" =~ ^[0-9]{4}\.[0-9]{2}\.[0-9]{2}$ ]] || { echo "Not YYYY.MM.DD: $ver"; exit 1; }
+          echo "version=$ver" >> "$GITHUB_OUTPUT"
+
+      # Every grammar's license, at the exact tag built
+      - name: Validate upstream licenses permit paid distribution
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          grep -v '^#' grammars.tsv | cut -f2,3 | sort -u | while IFS=$'\t' read -r repo tag; do
+            echo "::group::${repo} ${tag}"
+            LICENSE_REPO_URL="https://github.com/${repo}" LICENSE_REF="$tag" ./validate_license.sh "${tag#v}"
+            echo "::endgroup::"
+          done
+
+      - name: Build every grammar for every architecture
+        run: ./build.sh ${{ steps.ver.outputs.version }} ${{ inputs.build_version }}
+
+      # The gate: Emacs 29.3 (Ubuntu 24.04), 30.1 (Debian 13) and 30.2 (sid)
+      # load each grammar and run their tree-sitter modes against it
+      - name: Test in Emacs
+        run: test/run_tests.sh out
+
+      - name: Publish Release
+        uses: softprops/action-gh-release@v2
+        with:
+          draft: false
+          files: |
+            out/*.deb
+            out/grammars.list
+            out/results.txt
+          name: ${{ steps.ver.outputs.version }}+${{ inputs.build_version }}
+          tag_name: ${{ steps.ver.outputs.version }}+${{ inputs.build_version }}
+          body: |
+            Tree-sitter grammars built for ABI 14, for every Debian and Ubuntu release the mirror serves.
+
+            grammars.list names each package and version in this release; results.txt is the Emacs test.
+          fail_on_unmatched_files: true

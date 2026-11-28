@@ -1,0 +1,7 @@
+cmake_minimum_required(VERSION 3.20)
+project(demo C)
+set(SOURCES main.c util.c)
+if(WIN32)
+  message(STATUS "windows")
+endif()
+add_executable(demo ${SOURCES})

@@ -1,0 +1,5 @@
+/**
+ * Add two numbers.
+ * @param {number} a The first.
+ * @returns {number}
+ */

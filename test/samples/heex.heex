@@ -1,0 +1,7 @@
+<div class="card" id={@id}>
+  <%= @title %>
+  <.button phx-click="save">Save</.button>
+  <%= for item <- @items do %>
+    <li><%= item %></li>
+  <% end %>
+</div>
