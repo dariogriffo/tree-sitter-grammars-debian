@@ -1,0 +1,10 @@
+:root {
+  --accent: #3366ff;
+}
+
+@media (max-width: 600px) {
+  .card > h1:hover {
+    color: var(--accent);
+    margin: 0 auto;
+  }
+}

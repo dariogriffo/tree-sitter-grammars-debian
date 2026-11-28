@@ -1,0 +1,15 @@
+# Font-lock rules broken on Emacs's side, with every grammar tag: no version
+# of the grammar makes them work, so they don't hold a grammar back. The test
+# drops the rule, reports it as "known", and says so when one starts passing
+# (then delete the line). Anything else that fails holds the grammar back.
+#
+#   <emacs major version, or *>  <lang>  <font-lock feature>  # why
+
+# cmake-ts-mode highlights a "$" token that tree-sitter-cmake has not had
+# since before 0.6 (checked down to v0.6.1). Level 4, off by default.
+*   cmake  misc-punctuation  # Emacs's cmake-ts-mode, "$" is not a node
+
+# Emacs 29's go-ts-mode still queries method_spec, which tree-sitter-go
+# renamed to method_elem in 0.20 (late 2023; checked down to v0.21.1).
+# Emacs 30 has the new name. Level 2, so on by default on Emacs 29.
+29  go     definition        # Emacs 29's go-ts-mode, method_spec

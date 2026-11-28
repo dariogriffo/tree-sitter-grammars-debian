@@ -1,0 +1,4 @@
+/**
+ * @param int $a The value.
+ * @return int
+ */

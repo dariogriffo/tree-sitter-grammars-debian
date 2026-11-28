@@ -1,0 +1,68 @@
+name: Weekly grammar update
+
+on:
+  schedule:
+    # Fridays, 07:00 UTC
+    - cron: "0 7 * * 5"
+  workflow_dispatch: {}
+
+concurrency:
+  group: check-upstream
+  cancel-in-progress: false
+
+permissions:
+  contents: write  # the grammars.tsv bump and the keep-alive commit
+  actions: write   # required to dispatch release.yml
+
+jobs:
+  check:
+    name: Move grammars that pass the Emacs test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout tree-sitter-grammars-debian
+        uses: actions/checkout@v4
+
+      - name: Try newer upstream tags
+        run: ./check_upstream.sh | tee check.log
+
+      - name: Commit the bump and release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          if git diff --quiet grammars.tsv; then
+            echo "Nothing moved."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add grammars.tsv
+          git commit -q -F - <<EOF
+          Move grammars that pass the Emacs test
+
+          $(grep -E '^(BUMP|HOLD) ' check.log)
+          EOF
+          git push
+
+          ver=$(date -u +%Y.%m.%d)
+          build=1
+          while gh release view "${ver}+${build}" >/dev/null 2>&1; do build=$((build + 1)); done
+          gh workflow run release.yml -f release_version="$ver" -f build_version="$build"
+
+      # GitHub disables scheduled workflows after 60 days without a commit,
+      # and releases don't count. Push an empty commit when the last one is
+      # 45 days old, so quiet upstreams don't stop the weekly check.
+      - name: Keep the schedule alive
+        run: |
+          set -euo pipefail
+          git pull -q --rebase || true
+          last=$(git log -1 --format=%ct)
+          age_days=$(( ($(date +%s) - last) / 86400 ))
+          echo "Last commit: ${age_days} days ago"
+          if [ "$age_days" -ge 45 ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit --allow-empty -m "Keep the weekly grammar check enabled"
+            git push
+          fi

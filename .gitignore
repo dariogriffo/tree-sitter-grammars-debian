@@ -1,0 +1,5 @@
+out/
+*.deb
+grammars.tsv.orig
+grammars.tsv.new
+check.log
